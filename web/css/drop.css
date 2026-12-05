@@ -1,0 +1,135 @@
+/* WebDrop — character drop animation */
+.drop-layer { position: fixed; inset: 0; pointer-events: none; z-index: 9000; overflow: hidden; }
+.wd-rig { position: fixed; top: 0; transform-origin: 50% 0; display: flex; flex-direction: column; align-items: center; z-index: 9001; pointer-events: none; }
+.wd-rig.wd-local { position: absolute; }
+.wd-thread { position: relative; overflow: hidden; width: 2px; height: 0; background: linear-gradient(to bottom, transparent, var(--wd-thread) 18%, var(--wd-thread)); box-shadow: 0 0 6px color-mix(in srgb, var(--wd-thread) 60%, transparent); border-radius: 2px; }
+.wd-body { position: relative; pointer-events: auto; }
+.wd-char { display: block; will-change: transform; user-select: none; -webkit-user-drag: none; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .45)); margin-top: -4px; }
+.wd-char.wd-round { border-radius: 50%; object-fit: cover; border: 3px solid var(--wd-thread); }
+.wd-char.wd-flip { transform: rotate(180deg); }
+.wd-bubble {
+  position: absolute; top: 18%; width: max-content; max-width: min(240px, 60vw);
+  background: var(--wd-bubble); color: var(--wd-ink); border-radius: 18px; padding: 12px 14px;
+  font: 600 15px/1.35 'Inter', system-ui, sans-serif; box-shadow: 0 14px 40px rgba(0, 0, 0, .35);
+  opacity: 0; scale: .4; rotate: var(--wd-counter, 0rad); transition: opacity .25s ease, scale .45s cubic-bezier(.2, 1.6, .4, 1);
+}
+.wd-bubble.wd-left { right: calc(100% + 14px); transform-origin: 100% 30%; }
+.wd-bubble.wd-right { left: calc(100% + 14px); transform-origin: 0 30%; }
+.wd-bubble::after { content: ''; position: absolute; top: 18px; width: 14px; height: 14px; background: inherit; transform: rotate(45deg); border-radius: 3px; }
+.wd-bubble.wd-left::after { right: -6px; }
+.wd-bubble.wd-right::after { left: -6px; }
+.wd-bubble.wd-show { opacity: 1; scale: 1; }
+.wd-bubble b { display: block; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .6; margin-bottom: 3px; }
+.wd-bubble p { margin: 0; }
+.wd-actions { display: flex; gap: 6px; margin-top: 10px; }
+.wd-actions button { flex: 1; white-space: nowrap; border: 0; border-radius: 10px; padding: 7px 10px; font: 700 12px 'Inter', system-ui, sans-serif; cursor: pointer; background: #e62b3c; color: #fff; }
+.wd-actions button + button { background: rgba(0, 0, 0, .08); color: inherit; }
+.wd-actions button:focus-visible { outline: 2px solid #2f6bff; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .wd-bubble { transition: none; } }
+
+/* cinematic touches */
+.wd-thread::after { content: ''; position: absolute; left: 0; right: 0; height: 60px; top: -60px; background: linear-gradient(transparent, #fff, transparent); opacity: 0; }
+.wd-glint .wd-thread::after { animation: wdGlint 1.1s ease-out .2s 2; }
+@keyframes wdGlint { 0% { top: -60px; opacity: 0; } 20% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+.wd-flash { position: absolute; left: 50%; top: 35%; width: 260%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle, rgba(255, 214, 140, .55), rgba(255, 120, 80, .18) 35%, transparent 65%); mix-blend-mode: screen; }
+.wd-hit .wd-flash { animation: wdFlash .7s ease-out; }
+@keyframes wdFlash { 0% { opacity: 0; scale: .4; } 15% { opacity: 1; } 100% { opacity: 0; scale: 1.3; } }
+.wd-bubble.wd-ack { background: #16a34a; color: #fff; }
+.wd-bubble.wd-ack p { font-weight: 800; }
+
+/* acting hero (posable skeleton) */
+.wd-actor .wd-body { position: relative; }
+.wd-fig { overflow: visible; filter: drop-shadow(0 12px 18px rgba(0, 0, 0, .45)); }
+.wd-actor .wd-bubble { top: 30%; }
+.wd-actor .wd-bubble.wd-left { right: calc(50% + var(--wd-gap)); }
+.wd-actor .wd-bubble.wd-right { left: calc(50% + var(--wd-gap)); }
+
+/* presenter: Kai & Mochi stand centre-screen and deliver the reminder */
+.wd-present { position: fixed; inset: 0; pointer-events: none; z-index: 9001; overflow: hidden; --wd-in: 0; }
+.wd-present.wd-local { position: absolute; }
+.wd-spot { position: absolute; inset: 0; opacity: calc(var(--wd-in) * .9); transition: opacity .5s;
+  background: radial-gradient(ellipse var(--wd-sw, 30%) var(--wd-sh, 40%) at var(--wd-sx, 50%) var(--wd-sy, 60%), rgba(255, 255, 255, .97), rgba(255, 255, 255, .85) 40%, rgba(255, 255, 255, .35) 70%, rgba(255, 255, 255, 0) 100%); }
+.wd-present.wd-out .wd-spot { opacity: 0; }
+.wd-pfig { position: absolute; pointer-events: auto; opacity: var(--wd-in); cursor: pointer; will-change: transform; }
+.wd-pfig > svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 6px 10px rgba(60, 30, 10, .18)); }
+.wd-present .wd-bubble { pointer-events: auto; cursor: default; rotate: none; }
+.wd-present .wd-bubble.wd-top { top: auto; bottom: 98%; left: 41.7%; translate: -50% 0; transform-origin: 50% 100%; max-width: min(300px, 80vw); text-align: center; }
+.wd-present .wd-bubble.wd-top::after { top: auto; bottom: -6px; left: calc(50% - 7px); }
+.wd-present .wd-bubble.wd-side { top: 10%; left: calc(100% + 4px); transform-origin: 0 30%; max-width: min(220px, 50vw); }
+.wd-present .wd-bubble.wd-side::after { left: -6px; }
+.wd-present .wd-bubble p { font-size: 16px; }
+.wd-hipop, .wd-woof { position: absolute; pointer-events: none; font: 400 34px/1 'Bangers', 'Impact', system-ui, sans-serif; letter-spacing: .04em;
+  color: #ff7a1a; -webkit-text-stroke: 1.5px #fff; paint-order: stroke; text-shadow: 0 3px 0 #b84a08, 0 6px 14px rgba(0, 0, 0, .25);
+  opacity: 0; scale: .3; rotate: -12deg; transition: opacity .2s, scale .45s cubic-bezier(.2, 1.8, .4, 1); }
+.wd-hipop { left: -14%; top: 4%; }
+.wd-woof { right: -8%; top: 62%; rotate: 10deg; font-size: 20px; color: #fff7e6; text-shadow: 0 3px 0 #c8202e, 0 6px 14px rgba(0, 0, 0, .25); }
+.wd-hipop.on, .wd-woof.on { opacity: 1; scale: 1; }
+.wd-local .wd-hipop { font-size: 18px; }
+.wd-presenting .wd-present.wd-local.wd-stay { opacity: 0; transition: opacity .3s; }
+/* Kai & Mochi (layered render) */
+.wd-kai .wd-pfig { filter: drop-shadow(0 8px 14px rgba(40, 20, 5, .18)); }
+.wd-kai .k-man, .wd-kai .k-dog, .wd-kai .k-wavepose, .wd-kai .k-standpose, .wd-kai .k-hand { position: absolute; inset: 0; will-change: transform; }
+.wd-kai .k-wavepose, .wd-kai .k-standpose { transition: opacity .08s linear; }
+.wd-kai .k-wavepose { opacity: 0; }
+.wd-kai .k-l { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.wd-kai .k-blink { opacity: 0; }
+.wd-kai .k-shadow { position: absolute; left: 14%; right: 4%; bottom: 0.5%; height: 4%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .28), rgba(0, 0, 0, .1) 60%, transparent); }
+.wd-kai .wd-bubble.wd-top { left: 43.5%; }
+.wd-kai .wd-hipop { left: -12%; top: 6%; }
+.wd-kai .wd-woof { right: -10%; top: 60%; }
+
+/* presenter: Pinky stands on the taskbar, bottom-right */
+.wd-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wd-bt { display: inline-block; will-change: transform, filter, opacity; }
+.wd-peek .p-clip { position: absolute; overflow: hidden; pointer-events: none; }
+.wd-peek .p-girl { position: absolute; left: 0; transform-origin: 50% 70%; will-change: transform;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); }
+.wd-peek .w-l { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.wd-peek .w-blink, .wd-peek .p-smile { opacity: 0; }
+.wd-peek .p-hit { position: absolute; left: 12%; right: 12%; top: 4%; height: 52%; border-radius: 45%; pointer-events: auto; cursor: pointer; }
+.wd-peek .p-shadow { position: absolute; height: 12px; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: radial-gradient(closest-side, rgba(255, 120, 170, .55), rgba(255, 120, 170, .15) 60%, transparent); filter: blur(2px); }
+.wd-peek .w-fx { position: absolute; pointer-events: none; overflow: visible; }
+.wd-peek .w-heart { position: absolute; font-style: normal; color: #ff4f8b; text-shadow: 0 2px 6px rgba(255, 79, 139, .45); opacity: 0; animation: wHeart 1.4s cubic-bezier(.2, .8, .3, 1) both; }
+.wd-peek .w-heart.star { color: #ffd23f; text-shadow: 0 0 8px rgba(255, 210, 63, .8); }
+@keyframes wHeart { 0% { opacity: 0; transform: translate(0, 0) scale(.3); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rz)) scale(1.1); } }
+.wd-peek .p-say { position: absolute; pointer-events: none; }
+.wd-peek .p-say.on { pointer-events: auto; }
+.wd-peek .p-say .wd-bubble { position: relative; top: auto; left: auto; right: auto; max-width: 100%; }
+.wd-peek .p-say.beside .wd-bubble { transform-origin: 100% 60%; }
+.wd-peek .p-say.beside .wd-bubble::after { top: auto; bottom: 22px; }
+.wd-peek .p-say.above { display: flex; justify-content: flex-end; }
+.wd-peek .p-say.above .wd-bubble { transform-origin: 80% 100%; max-width: min(320px, 100%); }
+.wd-peek .p-say.above .wd-bubble::after { top: auto; bottom: -6px; right: 22%; }
+
+/* side peek: Lia / Mira lean out from behind the left edge */
+.wd-sidepeek { --slab: 0; z-index: 8990; }
+.wd-sidepeek.wd-local { z-index: 5; }
+.wd-sidepeek .sp-slab { position: absolute; left: 0; top: 0; bottom: 0; width: var(--strip); pointer-events: none; transform: translateX(calc((var(--slab) - 1) * 110%));
+  background: linear-gradient(90deg, #14111b, #241e2e 70%, #3a3146); box-shadow: 3px 0 14px rgba(0, 0, 0, .45), inset -1px 0 0 rgba(255, 255, 255, .14); border-radius: 0 3px 3px 0; }
+.wd-sidepeek .sp-clip { position: absolute; top: 0; bottom: 0; right: 0; overflow: hidden; pointer-events: none; }
+.wd-sidepeek .sp-fig { position: absolute; pointer-events: none; will-change: transform; filter: drop-shadow(-6px 10px 18px rgba(0, 0, 0, .35)); }
+.wd-sidepeek .sp-fig.sp-fade { -webkit-mask: linear-gradient(#000 58%, transparent 92%); mask: linear-gradient(#000 58%, transparent 92%); }
+.wd-sidepeek .sp-l { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.wd-sidepeek .sp-blink { opacity: 0; }
+.wd-sidepeek .sp-blush { position: absolute; margin: -23px 0 0 -35px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 92, 120, .55), transparent); opacity: 0; pointer-events: none; mix-blend-mode: multiply; }
+.wd-sidepeek .sp-hit { position: absolute; pointer-events: auto; cursor: pointer; border-radius: 45% 45% 30% 30%; }
+.wd-sidepeek .sp-handclip { position: absolute; left: 0; top: 0; bottom: 0; overflow: hidden; pointer-events: none; }
+.wd-sidepeek .sp-hands { position: absolute; will-change: transform; }
+.wd-sidepeek .sp-doodle { position: absolute; pointer-events: none; }
+.wd-sidepeek .sp-doodle svg { width: 100%; overflow: visible; fill: none; stroke: #ff8fb3; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.wd-sidepeek .sp-doodle path { stroke-dasharray: 140; stroke-dashoffset: 140; opacity: 0; }
+.wd-sidepeek .sp-doodle.on .d1 { animation: spDraw .45s ease-out forwards; }
+.wd-sidepeek .sp-doodle.on .d2 { animation: spDraw .6s ease-out .25s forwards, spBeat 1.2s ease-in-out .9s infinite; transform-origin: 30px 55px; }
+@keyframes spDraw { from { stroke-dashoffset: 140; opacity: 1; } to { stroke-dashoffset: 0; opacity: 1; } }
+@keyframes spBeat { 0%, 100% { scale: 1; } 30% { scale: 1.15; } }
+.wd-sidepeek .sp-say { position: absolute; pointer-events: none; }
+.wd-sidepeek .sp-say.on { pointer-events: auto; }
+.wd-sidepeek .sp-say .wd-bubble { position: relative; top: auto; left: auto; right: auto; max-width: 100%; }
+.wd-sidepeek .sp-say.above { display: flex; justify-content: center; }
+.wd-sidepeek .sp-say.above .wd-bubble { transform-origin: 30% 100%; max-width: min(320px, 100%); text-align: center; }
+.wd-sidepeek .sp-say.above .wd-bubble::after { top: auto; bottom: -6px; left: 30%; }
+.wd-sidepeek .sp-say.beside .wd-bubble { transform-origin: 0 40%; }
+@media (prefers-reduced-motion: reduce) { .wd-sidepeek .sp-doodle path { animation: none !important; stroke-dashoffset: 0; opacity: 1; } }
+.wd-sidepeek.sp-mirror { transform: scaleX(-1); }

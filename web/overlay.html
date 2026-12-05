@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>WebDrop overlay</title>
+<link rel="stylesheet" href="css/drop.css">
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body { -webkit-user-select: none; user-select: none; }
+</style>
+</head>
+<body>
+<!-- Transparent, click-through, always-on-top window used by the desktop app so the
+     character drops onto the real desktop, over every other window. -->
+<script src="js/sound.js"></script>
+<script src="js/figure.js"></script>
+<script src="js/buddy.js"></script>
+<script src="js/peek.js"></script>
+<script src="js/sidepeek.js"></script>
+<script src="js/drop.js"></script>
+<script src="js/overlay.js"></script>
+</body>
+</html>

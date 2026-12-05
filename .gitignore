@@ -1,0 +1,38 @@
+# dependencies and build output
+node_modules/
+dist*/
+ios/
+android/
+*.zip
+*.exe
+*.dmg
+
+# your own Firebase project settings (copy web/js/firebase-config.example.js to create it)
+web/js/firebase-config.js
+# single-file stats page with your settings baked in
+WebDrop-Stats.html
+# Firebase CLI / emulator files
+.firebase/
+.firebaserc
+*-debug.log
+firebase-debug*.log
+firestore-debug.log
+ui-debug.log
+
+# local media, drafts and secrets
+_local/
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.keystore
+*.jks
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.log

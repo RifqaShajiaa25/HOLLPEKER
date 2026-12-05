@@ -1,0 +1,43 @@
+rules_version = '2';
+// WebDrop usage counting.
+// - Each anonymous install may only write its OWN records, only these fields, with sane values.
+// - Counters can only go up, and only by a small amount per write (no stat inflation).
+// - Only the admin account (by User UID) can read anything, in admin/dashboard.html.
+// - Nobody can delete through the API. Everything not listed here is denied.
+// Admin UID = your login from Firebase console → Authentication → Users.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() { return request.auth != null && request.auth.uid in ['Y9VcyvCKOfgcNiqMkIFqZUy3mkq2']; }
+    function isOwner(uid) { return request.auth != null && request.auth.uid == uid; }
+    function isDay(v) { return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
+    function okPlatform(v) { return v in ['web', 'desktop', 'native']; }
+    // a counter must be a whole number that never goes down and grows by at most `max` per write
+    function counter(d, old, f, max) {
+      return d.get(f, 0) is int && d.get(f, 0) >= old.get(f, 0) && d.get(f, 0) <= old.get(f, 0) + max;
+    }
+    function okInstall(d, old) {
+      return d.keys().hasOnly(['platform', 'os', 'version', 'firstDay', 'lastDay', 'lastSeen', 'daysActive', 'done', 'snooze', 'drops'])
+        && okPlatform(d.platform)
+        && d.get('os', '') is string && d.get('os', '').size() <= 40
+        && d.get('version', '') is string && d.get('version', '').size() <= 20
+        && isDay(d.firstDay) && isDay(d.lastDay)
+        && d.lastSeen is timestamp
+        && counter(d, old, 'daysActive', 1) && counter(d, old, 'done', 500)
+        && counter(d, old, 'snooze', 500) && counter(d, old, 'drops', 500);
+    }
+
+    match /installs/{uid} {
+      allow read: if isAdmin();
+      allow create: if isOwner(uid) && okInstall(request.resource.data, {});
+      allow update: if isOwner(uid) && okInstall(request.resource.data, resource.data);
+      allow delete: if false;
+    }
+    match /days/{day}/active/{uid} {
+      allow read: if isAdmin();
+      allow create, update: if isOwner(uid) && isDay(day)
+        && request.resource.data.keys().hasOnly(['platform', 'at'])
+        && okPlatform(request.resource.data.platform) && request.resource.data.at is timestamp;
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "appId": "com.webdrop.reminders",
+  "appName": "WebDrop",
+  "webDir": "web",
+  "backgroundColor": "#05070f",
+  "ios": { "contentInset": "never" },
+  "plugins": {
+    "LocalNotifications": { "iconColor": "#e62b3c" }
+  }
+}

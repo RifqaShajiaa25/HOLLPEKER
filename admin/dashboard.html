@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>WebDrop Stats</title>
+<style>
+  :root {
+    --bg: #f4f6fb; --panel: #ffffff; --line: #e3e7f0; --grid: #eef1f6; --text: #0d1324; --muted: #5d6680; --faint: #8a92a8;
+    --bar: #2f5fe0; --bar-hi: #1d46c0; --accent: #e62b3c; --good: #138a4a; --tip: #0d1324; --tip-ink: #fff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #070b16; --panel: #0f1526; --line: #1e2740; --grid: #182037; --text: #eef1fa; --muted: #9aa3bd; --faint: #6c7591;
+      --bar: #5b8cff; --bar-hi: #86aaff; --accent: #ff5565; --good: #3ccf82; --tip: #eef1fa; --tip-ink: #0d1324; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', Inter, sans-serif; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 24px 16px 48px; }
+  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; } h1 span { color: var(--accent); }
+  .sub { color: var(--muted); font-size: 13px; }
+  .grow { flex: 1; }
+  button { font: 600 13px system-ui, sans-serif; border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 10px; padding: 8px 12px; cursor: pointer; }
+  button.primary { background: var(--bar); border-color: var(--bar); color: #fff; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .tile .k { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+  .tile .v { font-size: 30px; font-weight: 750; letter-spacing: -.02em; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .tile .n { color: var(--faint); font-size: 12px; margin-top: 2px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .card h2 { font-size: 15px; margin: 0 0 2px; } .card .hint { color: var(--muted); font-size: 12px; margin-bottom: 10px; }
+  .chart { position: relative; }
+  .chart svg { display: block; width: 100%; height: 200px; overflow: visible; }
+  .chart .tip { position: absolute; pointer-events: none; background: var(--tip); color: var(--tip-ink); font-size: 12px; font-weight: 600; padding: 6px 9px; border-radius: 8px; white-space: nowrap; transform: translate(-50%, -100%); opacity: 0; transition: opacity .1s; }
+  .chart .tip.on { opacity: 1; }
+  .axis { fill: var(--faint); font-size: 11px; } .gridl { stroke: var(--grid); stroke-width: 1; } .base { stroke: var(--line); stroke-width: 1; }
+  .bar { fill: var(--bar); pointer-events: none; } .hit:hover + .bar { fill: var(--bar-hi); } .lbl, .axis { pointer-events: none; }
+  .lbl { fill: var(--text); font-size: 11px; font-weight: 650; }
+  details { margin-top: 8px; color: var(--muted); font-size: 12px; } table { border-collapse: collapse; margin-top: 6px; width: 100%; }
+  td, th { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; color: var(--text); font-variant-numeric: tabular-nums; }
+  .hbar { display: grid; grid-template-columns: 90px 1fr 56px; align-items: center; gap: 10px; margin: 10px 0; }
+  .hbar .track { height: 12px; background: var(--grid); border-radius: 3px; overflow: hidden; }
+  .hbar .fill { height: 100%; background: var(--bar); border-radius: 0 4px 4px 0; }
+  .hbar b { text-align: right; font-variant-numeric: tabular-nums; }
+  .login { max-width: 380px; margin: 10vh auto; }
+  .login label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 12px 0 4px; }
+  .login input { width: 100%; font: 15px system-ui, sans-serif; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  .err { color: var(--accent); font-size: 13px; margin-top: 10px; min-height: 1em; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 14px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <form class="card login" id="login">
+    <h1>Web<span>Drop</span> stats</h1>
+    <div class="sub">Sign in with your admin account (Firebase → Authentication → Email/Password).</div>
+    <label for="em">Email</label><input id="em" type="email" autocomplete="username" required>
+    <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required>
+    <div style="margin-top:16px"><button class="primary" type="submit">Sign in</button></div>
+    <div class="err" id="loginErr"></div>
+    <div class="note">Nothing is stored except a sign-in token for this browser tab.</div>
+  </form>
+
+  <main id="dash" hidden>
+    <header>
+      <div><h1>Web<span>Drop</span> stats</h1><div class="sub" id="updated">Loading…</div></div>
+      <div class="grow"></div>
+      <button type="button" id="refresh">Refresh</button>
+      <button type="button" id="logout">Sign out</button>
+    </header>
+    <section class="tiles" id="tiles"></section>
+    <section class="grid2">
+      <div class="card"><h2>Daily active users</h2><div class="hint">People who opened WebDrop that day · last 14 days</div><div class="chart" id="chActive"></div></div>
+      <div class="card"><h2>New users</h2><div class="hint">First time WebDrop was opened on a device · last 14 days</div><div class="chart" id="chNew"></div></div>
+    </section>
+    <section class="grid2">
+      <div class="card"><h2>Users by platform</h2><div class="hint">All installs</div><div id="platforms"></div></div>
+      <div class="card"><h2>About these numbers</h2><div class="hint" style="margin:0">
+        Each install is counted once, with a random ID (no names, emails or reminder text).
+        <b>Reminders shown</b> counts every reminder that reached someone (in the app, on the desktop overlay, or as a phone notification); tests are not counted.
+        Devices that are offline send their counts when they're back online, so today's numbers can still go up.</div></div>
+    </section>
+  </main>
+</div>
+
+<script src="../web/js/firebase-config.js"></script>
+<script>
+(() => {
+  const cfg = Object.assign({}, window.WD_FIREBASE || {});
+  const q = new URLSearchParams(location.search);
+  if (q.has('emulator')) Object.assign(cfg, { authHost: 'http://127.0.0.1:9099/identitytoolkit.googleapis.com', tokenHost: 'http://127.0.0.1:9099/securetoken.googleapis.com', firestoreHost: 'http://127.0.0.1:8080' });
+  const AUTH = cfg.authHost || 'https://identitytoolkit.googleapis.com', TOKEN = cfg.tokenHost || 'https://securetoken.googleapis.com', FS = cfg.firestoreHost || 'https://firestore.googleapis.com';
+  const DOCS = `projects/${cfg.projectId}/databases/(default)/documents`;
+  const $ = s => document.querySelector(s);
+  const fmt = n => Number(n || 0).toLocaleString();
+  const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const daysBack = n => Array.from({ length: n }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (n - 1 - i)); return day(d); });
+
+  // ---------------- auth (token lives only in this tab)
+  // tab storage can be blocked (some file:// or preview windows): fall back to memory only
+  const store = { get() { try { return sessionStorage.getItem('wdAdmin'); } catch (e) { return null; } }, set(v) { try { sessionStorage.setItem('wdAdmin', v); } catch (e) {} }, clear() { try { sessionStorage.removeItem('wdAdmin'); } catch (e) {} } };
+  let sess = null; try { sess = JSON.parse(store.get() || 'null'); } catch (e) {}
+  async function post(url, body, token) {
+    const h = { 'Content-Type': 'application/json' }; if (token) h.Authorization = 'Bearer ' + token;
+    const r = await fetch(url, { method: 'POST', headers: h, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    const je = (Array.isArray(j) ? (j.find(x => x && x.error) || {}) : j).error;
+    if (!r.ok || je) { const e = new Error((je && je.message) || ('HTTP ' + r.status)); e.status = r.ok ? (je.code || 500) : r.status; throw e; }
+    return j;
+  }
+  async function token() {
+    if (!sess) throw new Error('signed out');
+    if (sess.exp > Date.now() + 60000) return sess.id;
+    const r = await post(`${TOKEN}/v1/token?key=${encodeURIComponent(cfg.apiKey)}`, { grant_type: 'refresh_token', refresh_token: sess.rt });
+    sess = { id: r.id_token, rt: r.refresh_token, exp: Date.now() + (+r.expires_in || 3600) * 1000 }; store.set(JSON.stringify(sess));
+    return sess.id;
+  }
+  $('#login').addEventListener('submit', async e => {
+    e.preventDefault(); $('#loginErr').textContent = '';
+    try {
+      const r = await post(`${AUTH}/v1/accounts:signInWithPassword?key=${encodeURIComponent(cfg.apiKey)}`, { email: $('#em').value.trim(), password: $('#pw').value, returnSecureToken: true });
+      sess = { id: r.idToken, rt: r.refreshToken, exp: Date.now() + (+r.expiresIn || 3600) * 1000 };
+      store.set(JSON.stringify(sess)); $('#pw').value = ''; show();
+    } catch (err) {
+      $('#loginErr').textContent = /PASSWORD|EMAIL|CREDENTIAL|USER/i.test(err.message) ? 'Email or password is wrong.' : /OPERATION_NOT_ALLOWED/.test(err.message) ? 'Turn on Email/Password sign-in in Firebase → Authentication → Sign-in method.' : 'Could not sign in: ' + err.message;
+    }
+  });
+  $('#logout').addEventListener('click', () => { store.clear(); sess = null; $('#dash').hidden = true; $('#login').hidden = false; });
+
+  // ---------------- Firestore aggregation queries (counts and sums, no documents are downloaded)
+  const where = (field, op, value) => ({ fieldFilter: { field: { fieldPath: field }, op, value: { stringValue: value } } });
+  async function agg(parent, collectionId, filter, sums = []) {
+    const structuredQuery = { from: [{ collectionId }] }; if (filter) structuredQuery.where = filter;
+    const aggregations = sums.length ? sums.map(f => ({ alias: f, sum: { field: { fieldPath: f } } })) : [{ alias: 'n', count: {} }];
+    const r = await post(`${FS}/v1/${parent}:runAggregationQuery`, { structuredAggregationQuery: { structuredQuery, aggregations } }, await token());
+    const f = ((r[0] || {}).result || {}).aggregateFields || {}, out = {};
+    Object.keys(f).forEach(k => (out[k] = +(f[k].integerValue ?? f[k].doubleValue ?? 0)));
+    return out;
+  }
+
+  async function load() {
+    $('#updated').textContent = 'Loading…';
+    const today = day(), last14 = daysBack(14), d7 = daysBack(7)[0], d30 = daysBack(30)[0];
+    // one sum per query: Firestore needs a composite index for several sums in one query, but not for one
+    const total = async () => { const [c, ...s] = await Promise.all([agg(DOCS, 'installs'), ...['drops', 'done', 'snooze'].map(f => agg(DOCS, 'installs', null, [f]))]); return Object.assign({ n: c.n }, ...s.map(x => { delete x.n; return x; })); };
+    const [tot, a7, a30, web, desk, nat, dau, nu] = await Promise.all([
+      total(),
+      agg(DOCS, 'installs', where('lastDay', 'GREATER_THAN_OR_EQUAL', d7)),
+      agg(DOCS, 'installs', where('lastDay', 'GREATER_THAN_OR_EQUAL', d30)),
+      agg(DOCS, 'installs', where('platform', 'EQUAL', 'web')),
+      agg(DOCS, 'installs', where('platform', 'EQUAL', 'desktop')),
+      agg(DOCS, 'installs', where('platform', 'EQUAL', 'native')),
+      Promise.all(last14.map(d => agg(`${DOCS}/days/${d}`, 'active'))),
+      Promise.all(last14.map(d => agg(DOCS, 'installs', where('firstDay', 'EQUAL', d)))),
+    ]);
+    const activeToday = dau[dau.length - 1].n, newToday = nu[nu.length - 1].n;
+    const rate = tot.drops ? Math.round(tot.done / tot.drops * 100) + '%' : '—';
+    $('#tiles').innerHTML = [
+      ['Total users', fmt(tot.n), 'devices that opened WebDrop'],
+      ['Active today', fmt(activeToday), `${fmt(newToday)} new today`],
+      ['Active · 7 days', fmt(a7.n), `${fmt(a30.n)} in the last 30 days`],
+      ['Reminders shown', fmt(tot.drops), 'all users, all time'],
+      ['Marked done', fmt(tot.done), `done rate ${rate}`],
+      ['Snoozed', fmt(tot.snooze), 'all users, all time'],
+    ].map(([k, v, n]) => `<div class="card tile"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join('');
+    bars($('#chActive'), last14, dau.map(x => x.n), 'active');
+    bars($('#chNew'), last14, nu.map(x => x.n), 'new');
+    const plat = [['Web', web.n], ['Windows / Mac', desk.n], ['Phone app', nat.n]], max = Math.max(1, ...plat.map(p => p[1]));
+    $('#platforms').innerHTML = plat.map(([k, v]) => `<div class="hbar"><span>${k}</span><div class="track"><div class="fill" style="width:${(v / max * 100).toFixed(1)}%"></div></div><b>${fmt(v)}</b></div>`).join('');
+    $('#updated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+  }
+
+  // ---------------- single-series bar chart with hover tooltip + table view
+  function bars(el, labels, vals, noun) {
+    const W = Math.max(280, el.clientWidth || 600), H = 200, L = 30, B = 22, T = 16, max = Math.max(4, ...vals), step = niceStep(max), top = Math.ceil(max / step) * step;
+    const bw = (W - L) / vals.length, y = v => T + (H - T - B) * (1 - v / top);
+    const short = d => { const [, m, dd] = d.split('-'); return `${+dd}/${+m}`; };
+    let g = '';
+    for (let v = 0; v <= top; v += step) g += `<line class="${v ? 'gridl' : 'base'}" x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+    const maxI = vals.lastIndexOf(Math.max(...vals)), lastI = vals.length - 1;
+    vals.forEach((v, i) => {
+      const x = L + i * bw + 3, w = bw - 6, h = Math.max(0, y(0) - y(v)), r = Math.min(4, w / 2, h);
+      const path = h > 0 ? `M${x},${y(0)} V${y(v) + r} Q${x},${y(v)} ${x + r},${y(v)} H${x + w - r} Q${x + w},${y(v)} ${x + w},${y(v) + r} V${y(0)} Z` : '';
+      g += `<rect class="hit" data-i="${i}" x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T - B}" fill="transparent"/>${path ? `<path class="bar" d="${path}"/>` : ''}`;
+      if ((i === maxI || i === lastI) && v > 0) g += `<text class="lbl" x="${x + w / 2}" y="${y(v) - 5}" text-anchor="middle">${v}</text>`;
+      if (i % 2 === lastI % 2) g += `<text class="axis" x="${x + w / 2}" y="${H - 6}" text-anchor="middle">${short(labels[i])}</text>`;
+    });
+    el._draw = () => bars(el, labels, vals, noun);
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${noun} users per day, last 14 days">${g}</svg><div class="tip"></div>
+      <details><summary>Show as table</summary><table><tr><th>Day</th><th>Users</th></tr>${labels.map((d, i) => `<tr><td>${d}</td><td>${vals[i]}</td></tr>`).join('')}</table></details>`;
+    const tip = el.querySelector('.tip'), svg = el.querySelector('svg');
+    svg.addEventListener('pointermove', e => {
+      const h = e.target.closest('.hit'); if (!h) return tip.classList.remove('on');
+      const i = +h.dataset.i, r = svg.getBoundingClientRect(), er = el.getBoundingClientRect();
+      tip.textContent = `${labels[i]} · ${vals[i]} ${noun}`;
+      tip.style.left = (r.left - er.left + (L + (i + .5) * bw) / W * r.width) + 'px';
+      tip.style.top = (r.top - er.top + y(vals[i]) / H * r.height - 8) + 'px'; tip.classList.add('on');
+    });
+    svg.addEventListener('pointerleave', () => tip.classList.remove('on'));
+  }
+  let rs; addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(() => document.querySelectorAll('.chart').forEach(c => c._draw && c._draw()), 150); });
+  function niceStep(max) { const raw = max / 4, p = Math.pow(10, Math.floor(Math.log10(raw))); return [1, 2, 5, 10].map(m => m * p).find(s => s >= raw); }
+
+  async function show() {
+    $('#login').hidden = true; $('#dash').hidden = false;
+    try { await load(); }
+    catch (err) {
+      if (err.status === 403) $('#updated').textContent = 'Signed in, but this account may not read the stats. Put its User UID into firestore.rules (see FIREBASE-SETUP.md) and publish the rules.';
+      else if (err.message === 'signed out' || err.status === 401 || /TOKEN/.test(err.message)) { store.clear(); sess = null; $('#dash').hidden = true; $('#login').hidden = false; $('#loginErr').textContent = 'Your sign-in ran out. Please sign in again.'; }
+      else $('#updated').textContent = 'Could not load the numbers: ' + err.message + (err.status ? ' (HTTP ' + err.status + ')' : '');
+    }
+  }
+  $('#refresh').addEventListener('click', show);
+  setInterval(() => { if (sess && !document.hidden) show(); }, 120000);
+  if (!cfg.apiKey || !cfg.projectId) $('#loginErr').textContent = 'Add your Firebase apiKey and projectId to web/js/firebase-config.js first.';
+  else if (sess) show();
+})();
+</script>
+</body>
+</html>
