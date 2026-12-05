@@ -19,9 +19,9 @@ One plain-JavaScript codebase runs as a **web app / PWA**, a **Windows · macOS 
 | Device | How |
 |---|---|
 | **Windows 10 / 11** | [Download WebDrop-Windows.zip](https://github.com/RifqaShajiaa25/HOLLPEKER/releases/latest/download/WebDrop-Windows.zip), right-click → **Extract all**, open the folder and run **WebDrop.exe**. If Windows shows *"Windows protected your PC"*, click **More info → Run anyway** (the app isn't code-signed). It runs in the tray and drops reminders over your desktop. |
-| **Android** | Open the [web app](https://rifqashajiaa25.github.io/HOLLPEKER/) in **Chrome** → **⋮** menu → **Add to Home screen / Install app**. It then opens like a normal app and works offline. Reminders appear while the app is open or in the background. |
-| **iPhone / iPad** | Open the [web app](https://rifqashajiaa25.github.io/HOLLPEKER/) in **Safari** → **Share** → **Add to Home Screen**. |
-| **Any computer** | Just open the [web app](https://rifqashajiaa25.github.io/HOLLPEKER/), with no install needed. |
+| **Android** | Open the [web app](https://rifqashajiaa25.github.io/HOLLPEKER/) in **Chrome** → **⋮** menu → **Add to Home screen / Install app**. It then opens like a normal app and works offline. Reminders pop up while the app is open; Android pauses web apps in the background, so anything missed is listed under **Alerts** when you reopen it. |
+| **iPhone / iPad** | Open the [web app](https://rifqashajiaa25.github.io/HOLLPEKER/) in **Safari** → **Share** → **Add to Home Screen**. Reminders pop up while the app is open. |
+| **Any computer** | Just open the [web app](https://rifqashajiaa25.github.io/HOLLPEKER/), with no install needed. Reminders work while the tab is open, even in the background. |
 
 ## Features
 - **Three animated presenters**:
