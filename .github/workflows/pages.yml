@@ -1,0 +1,45 @@
+# Publishes the web app (the web/ folder) to GitHub Pages on every push to main.
+# Firebase settings come from the repository secrets FIREBASE_API_KEY and FIREBASE_PROJECT_ID.
+name: Publish web app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Add Firebase settings (from repository secrets)
+        env:
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+        run: |
+          if [ -n "$FIREBASE_API_KEY" ] && [ -n "$FIREBASE_PROJECT_ID" ]; then
+            printf "window.WD_FIREBASE = { apiKey: '%s', projectId: '%s' };\n" "$FIREBASE_API_KEY" "$FIREBASE_PROJECT_ID" > web/js/firebase-config.js
+            echo "Usage counting: ON"
+          else
+            echo "Usage counting: OFF (add the FIREBASE_API_KEY and FIREBASE_PROJECT_ID secrets to turn it on)"
+          fi
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: deployment
+        uses: actions/deploy-pages@v4
