@@ -1,5 +1,5 @@
 /* WebDrop service worker — makes the web app work fully offline and handles notification taps. */
-const CACHE = 'webdrop-v16';
+const CACHE = 'webdrop-v18';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'css/app.css', 'css/drop.css',

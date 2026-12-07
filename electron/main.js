@@ -43,7 +43,11 @@ app.on('web-contents-created', (_e, wc) => {
 const trusted = e => { try { return ours(e.senderFrame.url); } catch (err) { return false; } };
 const FIREBASE_HOSTS = ['identitytoolkit.googleapis.com', 'securetoken.googleapis.com', 'firestore.googleapis.com'];
 app.on('second-instance', () => showWindow());
-if (process.platform === 'win32') app.setAppUserModelId('com.webdrop.reminders');
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.webdrop.reminders');
+  // Chromium may think a transparent window is covered and stop drawing it: always draw the overlay
+  app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+}
 
 function createWindow() {
   win = new BrowserWindow({
@@ -69,15 +73,27 @@ function createOverlay() {
   overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   overlay.setIgnoreMouseEvents(true, { forward: true });
   overlay.loadFile(path.join(WEB, 'overlay.html'));
-  overlay.on('closed', () => { overlay = null; });
+  const me = overlay;
+  me.on('closed', () => { if (overlay === me) overlay = null; });
+  setTimeout(() => { if (overlay === me) closeOverlay(); }, 3 * 60000);   // never leave an overlay behind
 }
 
 function drop(item) {
   const { settings } = state.payload;
   if (settings.overlay === false) return;
-  const go = () => { overlay.showInactive(); overlay.webContents.send('overlay:drop', { item, ...state.payload }); };
+  const go = () => {
+    if (!overlay) return;
+    overlay.showInactive();
+    // Windows can drop "always on top" when a window is shown again, leaving the character hidden behind
+    // the app you're using: put it back on top every time
+    overlay.setAlwaysOnTop(true, 'screen-saver');
+    overlay.moveTop();
+    overlay.webContents.send('overlay:drop', { item, ...state.payload });
+  };
   if (!overlay) { createOverlay(); overlay.webContents.once('did-finish-load', go); } else go();
 }
+// a fresh overlay window for every reminder (closed when the character leaves), so it is always created on top
+function closeOverlay() { if (overlay) { const o = overlay; overlay = null; o.destroy(); } }
 
 function notify(item) {
   if (!Notification.isSupported()) return;
@@ -151,7 +167,7 @@ ipcMain.on('overlay:action', (_e, action, item) => {
   }
   if (win) win.webContents.send('wd:action', action, item);
 });
-ipcMain.on('overlay:finished', _e => { if (!trusted(_e)) return; if (overlay) overlay.hide(); });
+ipcMain.on('overlay:finished', _e => { if (!trusted(_e)) return; closeOverlay(); });
 
 app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));

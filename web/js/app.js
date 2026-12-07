@@ -156,7 +156,9 @@
     if (s.vibrate && navigator.vibrate) navigator.vibrate([60, 40, 120]);
     if (c.voice) setTimeout(() => SND.speak(o.body || o.title), 900);
     if (pip) floatDrop(o);
-    if (document.hidden) { pendingDrop = o; return; } // drop in the moment you come back
+    // web: drop in the moment you come back. Phone / desktop apps already delivered it (over other apps or as a
+    // notification), so it is not replayed when you open the app later
+    if (document.hidden) { if (P.kind === 'web') pendingDrop = o; return; }
     activeDrop = WD.drop({
       image: charSrc(c), figure: charFigure(c), title: o.title, text: o.body || o.title, container: null,
       size: c.size, swing: c.swing, thread: c.thread, bubble: c.bubble, bubbleInk: c.bubbleInk, position: c.position, flip: c.flip, round: c.round,
@@ -231,13 +233,16 @@
     if (WD.stats) WD.stats.bump('done');
   }
 
-  function snooze(o) {
+  /** at: when it comes back (set when Snooze was tapped on the Android overlay while the app was closed) */
+  function snooze(o, at) {
     const mins = data.settings.snooze;
     const src = allRules().find(r => r.id === o.reminderId);
-    data.oneoffs.push({ id: 's_' + S.randomId(5), type: 'once', at: Date.now() + mins * MIN, title: o.title, message: o.body, emoji: (src && src.emoji) || '⏰', character: (src && src.character) || '', enabled: true });
+    const back = at || Date.now() + mins * MIN;
+    // a snooze from the overlay that already came back while the app was closed is not repeated
+    if (back > Date.now()) data.oneoffs.push({ id: 's_' + S.randomId(5), type: 'once', at: back, title: o.title, message: o.body, emoji: (src && src.emoji) || '⏰', character: (src && src.character) || '', enabled: true });
     setStatus(o.key, 'snoozed');
     commit(); badge(); refreshIf('home', 'alerts');
-    toast(`Snoozed ⏰ comes back at ${timeStr(Date.now() + mins * MIN)}`);
+    toast(back > Date.now() ? `Snoozed ⏰ comes back at ${timeStr(back)}` : 'Snoozed ⏰');
     if (WD.stats) WD.stats.bump('snooze');
   }
 
@@ -272,10 +277,19 @@
     if (type === 'action') {
       const it = payload.item || {};
       const o = { key: it.key, at: it.at, reminderId: it.reminderId, title: it.title, body: it.body };
+      // Android can hand the same notification tap over again (e.g. reopening the app from Recents): only act once
+      const seen = o.key && data.inbox.find(n => n.key === o.key);
+      const answered = seen && seen.status !== 'delivered';
       if (o.key) addInbox(o, 'delivered');
-      if (payload.action === 'snooze') snooze(o);
-      else if (payload.action === 'done') markDone(o);
-      else { save(); go('home'); if (o.title) { pendingDrop = null; setTimeout(() => playDrop(o), 500); } }
+      if (payload.action === 'snooze') { if (!answered) snooze(o, it.snoozeAt); }
+      else if (payload.action === 'done') { if (!answered) markDone(o); }
+      else {
+        const fresh = !answered && !(seen && seen.played) && (!o.at || Date.now() - o.at < 12 * 3600000);
+        const n = o.key && data.inbox.find(x => x.key === o.key);
+        if (n) { n.played = true; n.read = true; }
+        save(); badge(); go('home');
+        if (o.title && fresh) { pendingDrop = null; setTimeout(() => playDrop(o), 500); }
+      }
     }
   });
 
@@ -458,6 +472,11 @@
           ${opt('Drop over desktop', 'Show the hero on top of all windows', sw('settings.overlay', s.overlay, 'Overlay'))}
           ${opt('Start with computer', 'Keeps reminders running after restart', sw('settings.autostart', s.autostart, 'Autostart'))}
         </div>` : ''}
+        ${P.overlay ? `<div class="card glass"><h3>Over other apps</h3>
+          ${opt('Show over other apps', 'At reminder time the character appears on top of whatever app you’re using. Tap anywhere else to send them off.', sw('settings.overlay', s.overlay, 'Show over other apps'))}
+          ${opt('Permission', '<span id="ovState">Checking…</span>', '<button class="btn sm" data-act="ovPerm" type="button">Open settings</button>')}
+          <button class="btn sm block" style="margin-top:10px" data-act="ovTest" type="button">Test it: go to your home screen</button>
+        </div>` : ''}
         <div class="card glass"><h3>Your data</h3>
           <div class="row wrap"><button class="btn sm" data-act="export" type="button">Export backup</button>
           <button class="btn sm" data-act="import" type="button">Import backup</button>
@@ -473,6 +492,13 @@
 
   // things that need the DOM after render
   const AFTER = {
+    settings() {
+      if (!P.overlay) return;
+      P.overlay.status().then(r => {
+        const el = $('#ovState'); if (!el) return;
+        el.textContent = r.granted ? 'Allowed ✓' : 'Turn on “Display over other apps” for WebDrop';
+      });
+    },
     home() {
       const c = data.character;
       previewDrop = WD.drop({ image: charSrc(), figure: charFigure(), container: $('#heroStage'), stay: true, size: Math.min(c.size, 72), swing: Math.min(c.swing, 1), thread: c.thread, position: 'right', flip: c.flip, round: c.round });
@@ -594,6 +620,12 @@
       const r = await P.requestPermission();
       if (r === 'granted') { toast('Notifications enabled'); syncSchedule(); }
     }
+    // Android: offer once to let the character appear over other apps
+    if (P.overlay && data.settings.overlay && !S.get('askedOverlay', false)) {
+      const st = await P.overlay.status();
+      S.set('askedOverlay', true);
+      if (!st.granted && confirm('Let the character pop up over other apps at reminder time?\n\nOn the next screen, switch on “Allow display over other apps” for WebDrop, then come back.')) P.overlay.openSettings();
+    }
   }
 
   // ------------------------------------------------------------------ images
@@ -687,6 +719,15 @@
         case 'perm': { const r = await P.requestPermission(); toast(r === 'granted' ? 'Notifications enabled ✓' : 'Notifications not allowed'); syncSchedule(); refreshIf('alerts'); break; }
         case 'clearInbox': if (confirm('Clear all alerts?')) { data.inbox = []; save(); badge(); go('alerts'); } break;
         case 'install': if (deferredInstall) { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; refreshIf('home', 'settings'); } break;
+        case 'ovPerm': P.overlay.openSettings(); break;
+        case 'ovTest': {
+          const st = await P.overlay.status();
+          if (!st.granted) { toast('First allow “Display over other apps”'); P.overlay.openSettings(); break; }
+          const r = data.reminders.find(x => x.enabled) || { id: 'test', title: 'Test', message: 'Time to drink water! 💧' };
+          await P.overlay.test({ key: 'test', at: Date.now(), reminderId: r.id, title: r.title, body: r.message, char: ruleChar(r.id) || undefined }, overlayPayload());
+          toast('Now go to your home screen — the character shows up in 5 seconds');
+          break;
+        }
         case 'editName': go('settings'); setTimeout(() => { const i = $('#nameIn'); if (i) { i.focus(); i.select(); } }, 60); break;
         case 'saveName': saveName(); break;
         case 'export': {
@@ -726,6 +767,7 @@
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) return;
       catchUp();
+      if (P.overlay && data) { P.overlay.drain(); refreshIf('settings'); }
       const p = pendingDrop; pendingDrop = null;
       if (p && Date.now() - p.at < 30 * MIN && !pip) setTimeout(() => playDrop(p), 450);
     });
@@ -765,6 +807,7 @@
     $('#shell').hidden = false;
     $('#navLogo').src = 'icons/icon.svg';
     badge(); catchUp(); syncSchedule();
+    if (P.overlay) P.overlay.drain();   // Done / Snooze tapped over other apps while WebDrop was closed
     if (P.kind === 'desktop') P.setAutoStart(data.settings.autostart);
     if (WD.stats) WD.stats.start({ platform: P.kind, version: VERSION, enabled: data.settings.stats !== false });
     go('home');
@@ -775,9 +818,9 @@
     const q = new URLSearchParams(location.search);
     if (q.get('action')) {
       const n = data.inbox.find(x => x.key === q.get('key'));
-           if (n && q.get('action') === 'snooze') snooze(n);
+      if (n && q.get('action') === 'snooze') snooze(n);
       else if (n && q.get('action') === 'done') markDone(n);
-      else if (n) setTimeout(() => playDrop(n), 700);   // tapped the notification: the character delivers that reminder
+      else if (n && n.status === 'delivered' && !n.played) { n.played = true; n.read = true; save(); badge(); setTimeout(() => playDrop(n), 700); }   // tapped the notification: the character delivers that reminder
       else go('alerts');
       history.replaceState(null, '', location.pathname);
     }

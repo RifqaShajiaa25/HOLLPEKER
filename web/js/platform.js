@@ -6,6 +6,9 @@
   const cap = root.Capacitor;
   const isNative = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
   const LN = isNative && cap.Plugins && cap.Plugins.LocalNotifications;
+  // Android only: draws the character over other apps (native code in android/app/src/main/java)
+  const OV = isNative && cap.getPlatform && cap.getPlatform() === 'android'
+    ? (cap.Plugins && cap.Plugins.Overlay) || (cap.registerPlugin && cap.registerPlugin('Overlay')) : null;
   const desktop = root.electronAPI;
   const kind = isNative ? 'native' : desktop ? 'desktop' : 'web';
   const hasTriggers = kind === 'web' && 'Notification' in root && 'showTrigger' in Notification.prototype && 'TimestampTrigger' in root;
@@ -41,6 +44,10 @@
       try {
         const pending = await LN.getPending();
         if (pending.notifications.length) await LN.cancel({ notifications: pending.notifications.map(n => ({ id: n.id })) });
+        if (OV) {
+          const on = !(payload && payload.settings && payload.settings.overlay === false);
+          OV.sync({ items: on ? list.slice(0, 60).map((o, i) => Object.assign({ nid: 1000 + i }, o)) : [], payload: payload || {} }).catch(() => {});
+        }
         if (!list.length) return;
         await LN.schedule({
           notifications: list.slice(0, 60).map((o, i) => ({ // iOS keeps max 64 pending
@@ -95,8 +102,23 @@
     });
   }
 
+  /** Android "over other apps": permission, a test drop, and Done/Snooze taps made while the app was closed */
+  const overlay = OV ? {
+    status: () => OV.status().catch(() => ({ granted: false })),
+    openSettings: () => OV.openSettings().catch(() => {}),
+    test: (item, payload) => OV.test({ item, payload, delay: 5 }),
+    async drain() {
+      try {
+        const r = await OV.drain();
+        (r.actions || []).forEach(e => emit('action', { action: e.action, item: Object.assign({}, e.item, e.snoozeAt ? { snoozeAt: e.snoozeAt } : {}) }));
+      } catch (e) { /* nothing queued */ }
+    },
+  } : null;
+
   const label = {
-    native: 'Reminders are scheduled with your phone’s notification system — they arrive even when WebDrop is closed or you are offline.',
+    native: OV
+      ? 'Reminders are scheduled on your phone — the character appears over whatever app you’re using (or as a notification), even when WebDrop is closed or you are offline.'
+      : 'Reminders are scheduled with your phone’s notification system — they arrive even when WebDrop is closed or you are offline.',
     desktop: 'WebDrop keeps running in the system tray, so the character drops onto your desktop even when the window is closed — no internet needed.',
     web: hasTriggers
       ? 'This browser can schedule reminders in advance, so they arrive even while WebDrop is closed.'
@@ -104,5 +126,5 @@
   }[kind];
 
   root.WD = root.WD || {};
-  root.WD.platform = { kind, permission, requestPermission, sync, notify, setAutoStart, testOverlay, label, on: fn => listeners.push(fn) };
+  root.WD.platform = { kind, overlay, permission, requestPermission, sync, notify, setAutoStart, testOverlay, label, on: fn => listeners.push(fn) };
 })(window);
