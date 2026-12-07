@@ -775,7 +775,10 @@
     const q = new URLSearchParams(location.search);
     if (q.get('action')) {
       const n = data.inbox.find(x => x.key === q.get('key'));
-      if (n && q.get('action') === 'snooze') snooze(n); else if (n && q.get('action') === 'done') markDone(n); else go('alerts');
+           if (n && q.get('action') === 'snooze') snooze(n);
+      else if (n && q.get('action') === 'done') markDone(n);
+      else if (n) setTimeout(() => playDrop(n), 700);   // tapped the notification: the character delivers that reminder
+      else go('alerts');
       history.replaceState(null, '', location.pathname);
     }
   }
